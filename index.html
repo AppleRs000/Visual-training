@@ -46,7 +46,7 @@
       width: 100%;
       max-width: 600px;
       height: 60vh;
-      max-height: 500px;
+      max-height: 480px;
       background-color: #2a2a3c;
       border: 3px solid #4e4e6a;
       border-radius: 12px;
@@ -227,48 +227,46 @@
 
     function generateButtons() {
       const board = document.getElementById('game-board');
-      const boardWidth = board.clientWidth;
-      const boardHeight = board.clientHeight;
-      const placedCircles = [];
+      const boardWidth = board.clientWidth || 600;
+      const boardHeight = board.clientHeight || 450;
 
-      // ボタンサイズの上限と下限（画面サイズに合わせて動的に計算）
-      let minSize = Math.max(24, Math.floor(boardWidth * 0.055));
-      let maxSize = Math.max(42, Math.floor(boardWidth * 0.10));
+      // 6列 × 5行（計30個）のグリッドセルを生成
+      const cols = 6;
+      const rows = 5;
+      const cellWidth = boardWidth / cols;
+      const cellHeight = boardHeight / rows;
+
+      // セルインデックス（0〜29）をシャッフル
+      const cellIndices = Array.from({ length: TOTAL_NUMBERS }, (_, i) => i);
+      for (let i = cellIndices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cellIndices[i], cellIndices[j]] = [cellIndices[j], cellIndices[i]];
+      }
 
       for (let i = 1; i <= TOTAL_NUMBERS; i++) {
         const btn = document.createElement('div');
         btn.className = 'num-btn';
         btn.textContent = i;
 
-        let size, radius, x, y, overlap;
-        let attempts = 0;
+        // 割り当てられたセル領域
+        const cellIndex = cellIndices[i - 1];
+        const col = cellIndex % cols;
+        const row = Math.floor(cellIndex / cols);
 
-        // 重ならない場所が見つかるまで最大500回計算
-        do {
-          overlap = false;
-          // 重なり回避の試行回数が増えたらサイズを少しずつ小さく調整
-          const currentMaxSize = Math.max(minSize, maxSize - Math.floor(attempts / 50));
-          size = Math.floor(Math.random() * (currentMaxSize - minSize + 1)) + minSize;
-          radius = size / 2;
+        // セルのサイズに合わせてボタンサイズを可変（大きさバラバラ）
+        const maxBtnSize = Math.min(cellWidth, cellHeight) * 0.85;
+        const minBtnSize = maxBtnSize * 0.55;
+        const size = Math.floor(Math.random() * (maxBtnSize - minBtnSize + 1)) + minBtnSize;
+        const radius = size / 2;
 
-          // 画面端からはみ出さない位置（マージン4px）
-          const margin = 4;
-          x = Math.floor(Math.random() * (boardWidth - size - margin * 2)) + radius + margin;
-          y = Math.floor(Math.random() * (boardHeight - size - margin * 2)) + radius + margin;
+        // セル領域内で重ならないようにランダム配置
+        const minX = col * cellWidth + radius + 2;
+        const maxX = (col + 1) * cellWidth - radius - 2;
+        const minY = row * cellHeight + radius + 2;
+        const maxY = (row + 1) * cellHeight - radius - 2;
 
-          // 他の全ボタンとの距離をチェック（余白3pxを確保）
-          for (const circle of placedCircles) {
-            const dist = Math.hypot(x - circle.x, y - circle.y);
-            if (dist < (radius + circle.radius + 3)) {
-              overlap = true;
-              break;
-            }
-          }
-          attempts++;
-        } while (overlap && attempts < 500);
-
-        // 決定した配置とサイズを記録
-        placedCircles.push({ x, y, radius });
+        const x = Math.floor(Math.random() * (maxX - minX + 1)) + minX;
+        const y = Math.floor(Math.random() * (maxY - minY + 1)) + minY;
 
         const fontSize = Math.floor(size * 0.45);
         btn.style.width = `${size}px`;
