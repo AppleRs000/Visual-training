@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex,nofollow">
   <title>ビジョントレーニング：ナンバータッチ 1-30</title>
   <style>
     * {
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: manipulation; /* スマホでのダブルタップ拡大防止 */
+      touch-action: manipulation;
     }
     body {
       font-family: 'Arial Black', sans-serif;
@@ -40,12 +41,11 @@
       color: #ff0;
       font-weight: bold;
     }
-    /* スマホ・タブレットに合わせて可変するゲームエリア */
     #game-board {
       position: relative;
       width: 100%;
       max-width: 600px;
-      height: 60vh; /* 画面高さの60% */
+      height: 60vh;
       max-height: 500px;
       background-color: #2a2a3c;
       border: 3px solid #4e4e6a;
@@ -70,6 +70,25 @@
     .num-btn:active {
       transform: translate(-50%, -50%) scale(0.9);
     }
+    /* 一時停止オーバーレイ */
+    #pause-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: bold;
+      color: #fff;
+      z-index: 10;
+    }
+    .hidden {
+      display: none !important;
+    }
     .penalty {
       animation: flash 0.3s ease;
     }
@@ -78,16 +97,27 @@
       50% { background-color: #a02020; }
       100% { background-color: #2a2a3c; }
     }
-    button.start-btn {
+    /* 操作ボタンエリア */
+    .controls {
       margin-top: 15px;
-      padding: 12px 30px;
-      font-size: 18px;
+      display: flex;
+      gap: 10px;
+    }
+    .btn {
+      padding: 10px 20px;
+      font-size: 16px;
       font-weight: bold;
-      background-color: #ff4757;
       color: white;
       border: none;
       border-radius: 6px;
       cursor: pointer;
+    }
+    .start-btn { background-color: #ff4757; }
+    .pause-btn { background-color: #ffa502; }
+    .stop-btn { background-color: #747d8c; }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
   </style>
 </head>
@@ -101,17 +131,23 @@
     <div>ベスト: <span id="best-time" class="highlight">--</span>s</div>
   </div>
 
-  <div id="game-board"></div>
+  <div id="game-board">
+    <div id="pause-overlay" class="hidden">PAUSE</div>
+  </div>
 
-  <button class="start-btn" onclick="startGame()">スタート</button>
+  <div class="controls">
+    <button id="start-btn" class="btn start-btn" onclick="startGame()">スタート</button>
+    <button id="pause-btn" class="btn pause-btn" onclick="togglePause()" disabled>一時停止</button>
+    <button id="stop-btn" class="btn stop-btn" onclick="stopGame()" disabled>停止</button>
+  </div>
 
   <script>
     const TOTAL_NUMBERS = 30;
     let currentNum = 1;
     let timerInterval = null;
-    let startTime = 0;
     let elapsedTime = 0;
     let isPlaying = false;
+    let isPaused = false;
 
     const colors = ['#ff4757', '#2ed573', '#1e90ff', '#ffa502', '#eccc68', '#a55eea', '#ff78ae'];
 
@@ -122,23 +158,79 @@
 
     function startGame() {
       const board = document.getElementById('game-board');
+      // オーバーレイ以外を削除
+      const overlay = document.getElementById('pause-overlay');
       board.innerHTML = '';
-      currentNum = 1;
-      document.getElementById('next-num').textContent = currentNum;
-      
-      clearInterval(timerInterval);
-      document.getElementById('timer').textContent = "0.00";
-      
-      isPlaying = true;
-      startTime = Date.now();
-      timerInterval = setInterval(updateTimer, 10);
+      board.appendChild(overlay);
+      overlay.classList.add('hidden');
 
+      currentNum = 1;
+      elapsedTime = 0;
+      isPaused = false;
+      isPlaying = true;
+
+      document.getElementById('next-num').textContent = currentNum;
+      document.getElementById('timer').textContent = "0.00";
+      document.getElementById('pause-btn').textContent = "一時停止";
+
+      // ボタンの状態変更
+      document.getElementById('start-btn').disabled = true;
+      document.getElementById('pause-btn').disabled = false;
+      document.getElementById('stop-btn').disabled = false;
+
+      startTimer();
       generateButtons();
     }
 
-    function updateTimer() {
-      elapsedTime = (Date.now() - startTime) / 1000;
-      document.getElementById('timer').textContent = elapsedTime.toFixed(2);
+    function startTimer() {
+      const startTime = Date.now() - (elapsedTime * 1000);
+      timerInterval = setInterval(() => {
+        elapsedTime = (Date.now() - startTime) / 1000;
+        document.getElementById('timer').textContent = elapsedTime.toFixed(2);
+      }, 10);
+    }
+
+    /* 一時停止 / 再開の切り替え */
+    function togglePause() {
+      if (!isPlaying) return;
+
+      const overlay = document.getElementById('pause-overlay');
+      const pauseBtn = document.getElementById('pause-btn');
+
+      if (isPaused) {
+        // 再開
+        isPaused = false;
+        pauseBtn.textContent = "一時停止";
+        overlay.classList.add('hidden');
+        startTimer();
+      } else {
+        // 一時停止
+        isPaused = true;
+        pauseBtn.textContent = "再開";
+        overlay.classList.remove('hidden');
+        clearInterval(timerInterval);
+      }
+    }
+
+    /* 停止（初期状態リセット） */
+    function stopGame() {
+      clearInterval(timerInterval);
+      isPlaying = false;
+      isPaused = false;
+
+      const board = document.getElementById('game-board');
+      const overlay = document.getElementById('pause-overlay');
+      board.innerHTML = '';
+      board.appendChild(overlay);
+      overlay.classList.add('hidden');
+
+      document.getElementById('next-num').textContent = "1";
+      document.getElementById('timer').textContent = "0.00";
+
+      document.getElementById('start-btn').disabled = false;
+      document.getElementById('pause-btn').disabled = true;
+      document.getElementById('stop-btn').disabled = true;
+      document.getElementById('pause-btn').textContent = "一時停止";
     }
 
     function generateButtons() {
@@ -147,7 +239,6 @@
       const boardHeight = board.clientHeight;
       const placedCircles = [];
 
-      // 画面サイズに応じてボタンサイズの基準を変更
       const minSize = Math.max(28, Math.floor(boardWidth * 0.07));
       const maxSize = Math.max(50, Math.floor(boardWidth * 0.13));
 
@@ -156,7 +247,6 @@
         btn.className = 'num-btn';
         btn.textContent = i;
 
-        // 大きさはバラバラ
         const size = Math.floor(Math.random() * (maxSize - minSize + 1)) + minSize;
         const fontSize = Math.floor(size * 0.45);
         
@@ -193,7 +283,7 @@
         btn.style.top = `${y}px`;
 
         btn.addEventListener('pointerdown', (e) => {
-          e.preventDefault(); // タッチ時のズームや遅延を防止
+          e.preventDefault();
           handleTouch(i, btn);
         });
 
@@ -202,7 +292,7 @@
     }
 
     function handleTouch(num, btnElement) {
-      if (!isPlaying) return;
+      if (!isPlaying || isPaused) return;
 
       if (num === currentNum) {
         btnElement.style.opacity = '0';
@@ -214,6 +304,10 @@
           isPlaying = false;
           document.getElementById('next-num').textContent = "Clear!";
           
+          document.getElementById('start-btn').disabled = false;
+          document.getElementById('pause-btn').disabled = true;
+          document.getElementById('stop-btn').disabled = true;
+
           const currentBest = localStorage.getItem('number_touch_best');
           if (!currentBest || elapsedTime < parseFloat(currentBest)) {
             localStorage.setItem('number_touch_best', elapsedTime);
@@ -226,7 +320,10 @@
           document.getElementById('next-num').textContent = currentNum;
         }
       } else {
-        startTime -= 1000; 
+        // お手つきペナルティ（時間を1秒増やす）
+        elapsedTime += 1.0; 
+        document.getElementById('timer').textContent = elapsedTime.toFixed(2);
+        
         const board = document.getElementById('game-board');
         board.classList.remove('penalty');
         void board.offsetWidth;
