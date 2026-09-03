@@ -70,7 +70,6 @@
     .num-btn:active {
       transform: translate(-50%, -50%) scale(0.9);
     }
-    /* 一時停止オーバーレイ */
     #pause-overlay {
       position: absolute;
       top: 0;
@@ -97,7 +96,6 @@
       50% { background-color: #a02020; }
       100% { background-color: #2a2a3c; }
     }
-    /* 操作ボタンエリア */
     .controls {
       margin-top: 15px;
       display: flex;
@@ -158,7 +156,6 @@
 
     function startGame() {
       const board = document.getElementById('game-board');
-      // オーバーレイ以外を削除
       const overlay = document.getElementById('pause-overlay');
       board.innerHTML = '';
       board.appendChild(overlay);
@@ -173,7 +170,6 @@
       document.getElementById('timer').textContent = "0.00";
       document.getElementById('pause-btn').textContent = "一時停止";
 
-      // ボタンの状態変更
       document.getElementById('start-btn').disabled = true;
       document.getElementById('pause-btn').disabled = false;
       document.getElementById('stop-btn').disabled = false;
@@ -190,7 +186,6 @@
       }, 10);
     }
 
-    /* 一時停止 / 再開の切り替え */
     function togglePause() {
       if (!isPlaying) return;
 
@@ -198,13 +193,11 @@
       const pauseBtn = document.getElementById('pause-btn');
 
       if (isPaused) {
-        // 再開
         isPaused = false;
         pauseBtn.textContent = "一時停止";
         overlay.classList.add('hidden');
         startTimer();
       } else {
-        // 一時停止
         isPaused = true;
         pauseBtn.textContent = "再開";
         overlay.classList.remove('hidden');
@@ -212,7 +205,6 @@
       }
     }
 
-    /* 停止（初期状態リセット） */
     function stopGame() {
       clearInterval(timerInterval);
       isPlaying = false;
@@ -239,34 +231,32 @@
       const boardHeight = board.clientHeight;
       const placedCircles = [];
 
-      const minSize = Math.max(28, Math.floor(boardWidth * 0.07));
-      const maxSize = Math.max(50, Math.floor(boardWidth * 0.13));
+      // ボタンサイズの上限と下限（画面サイズに合わせて動的に計算）
+      let minSize = Math.max(24, Math.floor(boardWidth * 0.055));
+      let maxSize = Math.max(42, Math.floor(boardWidth * 0.10));
 
       for (let i = 1; i <= TOTAL_NUMBERS; i++) {
         const btn = document.createElement('div');
         btn.className = 'num-btn';
         btn.textContent = i;
 
-        const size = Math.floor(Math.random() * (maxSize - minSize + 1)) + minSize;
-        const fontSize = Math.floor(size * 0.45);
-        
-        btn.style.width = `${size}px`;
-        btn.style.height = `${size}px`;
-        btn.style.fontSize = `${fontSize}px`;
-        
-        const randomColor = colors[Math.floor(Math.random() * colors.length)];
-        btn.style.color = randomColor;
-        btn.style.borderColor = randomColor;
-
-        let x, y, overlap;
+        let size, radius, x, y, overlap;
         let attempts = 0;
-        const radius = size / 2;
 
+        // 重ならない場所が見つかるまで最大500回計算
         do {
           overlap = false;
-          x = Math.floor(Math.random() * (boardWidth - size)) + radius;
-          y = Math.floor(Math.random() * (boardHeight - size)) + radius;
+          // 重なり回避の試行回数が増えたらサイズを少しずつ小さく調整
+          const currentMaxSize = Math.max(minSize, maxSize - Math.floor(attempts / 50));
+          size = Math.floor(Math.random() * (currentMaxSize - minSize + 1)) + minSize;
+          radius = size / 2;
 
+          // 画面端からはみ出さない位置（マージン4px）
+          const margin = 4;
+          x = Math.floor(Math.random() * (boardWidth - size - margin * 2)) + radius + margin;
+          y = Math.floor(Math.random() * (boardHeight - size - margin * 2)) + radius + margin;
+
+          // 他の全ボタンとの距離をチェック（余白3pxを確保）
           for (const circle of placedCircles) {
             const dist = Math.hypot(x - circle.x, y - circle.y);
             if (dist < (radius + circle.radius + 3)) {
@@ -275,9 +265,19 @@
             }
           }
           attempts++;
-        } while (overlap && attempts < 150);
+        } while (overlap && attempts < 500);
 
+        // 決定した配置とサイズを記録
         placedCircles.push({ x, y, radius });
+
+        const fontSize = Math.floor(size * 0.45);
+        btn.style.width = `${size}px`;
+        btn.style.height = `${size}px`;
+        btn.style.fontSize = `${fontSize}px`;
+        
+        const randomColor = colors[Math.floor(Math.random() * colors.length)];
+        btn.style.color = randomColor;
+        btn.style.borderColor = randomColor;
 
         btn.style.left = `${x}px`;
         btn.style.top = `${y}px`;
@@ -320,7 +320,6 @@
           document.getElementById('next-num').textContent = currentNum;
         }
       } else {
-        // お手つきペナルティ（時間を1秒増やす）
         elapsedTime += 1.0; 
         document.getElementById('timer').textContent = elapsedTime.toFixed(2);
         
